@@ -15,17 +15,21 @@ const production = process.env.NODE_ENV === 'production';
 const demo = !production && process.env.DEMO_MODE === '1';
 const invite =
   process.env.INSTRUCTOR_SIGNUP_CODE || (demo ? 'local-instructor' : '');
-if (!demo && (!process.env.MONGODB_URI || invite.length < 20)) {
-  throw new Error(
-    'Set MONGODB_URI and an INSTRUCTOR_SIGNUP_CODE of at least 20 characters.',
-  );
+const mongoUri = process.env.MONGODB_URI?.trim();
+if (!demo) {
+  const issues = [];
+  if (!mongoUri) issues.push('MONGODB_URI is missing or empty');
+  if (invite.trim().length < 20) {
+    issues.push('INSTRUCTOR_SIGNUP_CODE must contain at least 20 characters');
+  }
+  if (issues.length) throw new Error(issues.join('. '));
 }
 const app = express();
 app.disable('x-powered-by');
 if (production) app.set('trust proxy', 1);
 app.use(express.json({ limit: '16kb' }));
 
-const client = demo ? null : new MongoClient(process.env.MONGODB_URI);
+const client = demo ? null : new MongoClient(mongoUri);
 await client?.connect();
 const db = client?.db('labsubmission_tracker');
 const users = db?.collection('users');
