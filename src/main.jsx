@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowLeft,
+  Braces, Layers3, ChartColumn, RotateCcw, X, Play,
   BookOpen,
   CheckCircle2,
   ChevronRight,
@@ -104,21 +105,55 @@ function localDate(date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+const courseIcons = [Braces, Layers3, ChartColumn];
+
 function PracticalLibrary({ onUse }) {
-  return <section className="surface" style={{ marginBottom: 18 }}>
-    <h2>Sample practicals</h2>
-    {practicals.map(practical => <details key={practical.title} className="attempt">
-      <summary style={{ cursor: 'pointer' }}><strong>{practical.title}</strong></summary>
-      <p className="muted small">{practical.course}</p>
-      <p>{practical.description}</p>
-      {onUse && <button className="secondary" onClick={() => onUse(practical)}>Use as assignment</button>}
-    </details>)}
+  return <section className="practical-library">
+    <header><h2>Sample practicals</h2><span>3 practicals</span></header>
+    <div className="course-grid">{practicals.map((practical, i) => {
+      const Icon = courseIcons[i];
+      return <details className={'course-card tone-' + i} key={practical.title}>
+        <summary><span className="course-art"><Icon size={44} strokeWidth={1.55}/></span>
+          <small>{practical.course}</small><strong>{practical.title}</strong>
+          <span className="card-link">View brief <ChevronRight size={15}/></span>
+        </summary>
+        <div className="course-body"><p>{practical.description}</p>
+        {onUse && <button className="secondary" onClick={() => onUse(practical)}>Use as assignment</button>}</div>
+      </details>;
+    })}</div>
   </section>;
+}
+
+const previewSteps = [
+  ['Assignment published', 'Student', 'Build the library books API and submit a repository link.', 'Submit sample attempt'],
+  ['Attempt 1 submitted', 'Instructor', 'The first attempt implements GET /books. Request a validation example.', 'Request revision'],
+  ['Revision requested', 'Student', 'Instructor feedback: include the response for a book with no title.', 'Submit revised attempt'],
+  ['Attempt 2 submitted', 'Instructor', 'The revised attempt includes the missing validation example.', 'Approve revision'],
+  ['Revision approved', 'Student', 'Both attempts and the instructor feedback are saved in this preview.', 'Replay walkthrough'],
+];
+
+function Walkthrough() {
+  const [step, setStep] = useState(0);
+  const [title, role, description, action] = previewSteps[step];
+  return <section className="walkthrough" aria-label="Interactive assignment preview">
+    <header><span><span className="live-dot"/> Interactive preview</span><button aria-label="Restart walkthrough" onClick={() => setStep(0)}><RotateCcw size={16}/></button></header>
+    <div className="walk-content">
+      <div className="walk-meta"><Braces size={22}/> BACKEND DEVELOPMENT</div>
+      <h2>Library books API</h2>
+      <div className="walk-steps" aria-label={`Step ${step+1} of 5`}>{previewSteps.map(([label], i) => <span key={label} className={i <= step ? 'complete' : ''}/>)}</div>
+      <div className="walk-state" aria-live="polite" key={step}><small>{role} view · Step {step+1} of 5</small><h3>{title}</h3><p>{description}</p></div>
+      <button className="walk-action" onClick={() => setStep((step+1)%previewSteps.length)}><Play size={15}/>{action}</button>
+    </div></section>;
 }
 function Auth({ onSignIn, demo }) {
   const [register, setRegister] = useState(false);
   const [role, setRole] = useState('student');
   const { busy, error, run } = useAction();
+  const dialog = React.useRef(null);
+  function openAuth(create) {
+    setRegister(create);
+    dialog.current.showModal();
+  }
   function submit(event) {
     event.preventDefault();
     const data = values(event);
@@ -132,41 +167,16 @@ function Auth({ onSignIn, demo }) {
     });
   }
   return (
-    <main className="auth">
-      <section className="auth-intro">
-        <div className="brand">
-          <Mark />
-          <span>
-            LabSubmission<small>TRACKER</small>
-          </span>
-        </div>
-        <div className="auth-copy">
-          <p className="eyebrow">
-            <GraduationCap size={19} /> PRACTICAL WORKSPACE
-          </p>
-          <h1>
-            Every lab.
-            <br />
-            Every attempt.
-          </h1>
-          <p>
-            Keep practical assignments, submitted work and instructor feedback
-            in one place.
-          </p>
-        </div>
-        <div className="auth-illustration" aria-hidden="true">
-          <FlaskConical size={240} strokeWidth={0.65} />
-        </div>
-        <div className="auth-features">
-          <span>
-            <ClipboardList size={17} /> Assignments
-          </span>
-          <span>
-            <Clock3 size={17} /> Attempt history
-          </span>
-        </div>
-      </section>
-      <section className="auth-panel">
+    <main className="landing">
+      <header className="landing-nav"><div className="brand"><Mark/><span>LabSubmission<small>TRACKER</small></span></div>
+        <button className="nav-sign" onClick={() => openAuth(false)}>Sign in</button></header>
+      <section className="landing-hero"><div className="hero-copy"><span className="hero-kicker"><GraduationCap size={18}/> Practical workspace</span>
+        <h1>Your lab work,<br/><em>in progress.</em></h1>
+        <p>Publish practicals, share your code and turn instructor feedback into your next attempt.</p>
+        <button className="primary" onClick={() => openAuth(true)}>Create an account <Plus size={17}/></button>
+      </div><Walkthrough/></section>
+      <div className="landing-courses"><PracticalLibrary/></div>
+      <dialog aria-label={register ? "Create an account" : "Sign in"} ref={dialog} className="auth-dialog"><button className="dialog-close" aria-label="Close sign-in form" onClick={() => dialog.current.close()}><X size={19}/></button>
         <div className="auth-form">
           <h2>{register ? 'Create an account' : 'Sign in'}</h2>
           <p className="muted">
@@ -251,9 +261,9 @@ function Auth({ onSignIn, demo }) {
               ? 'Already registered? Sign in'
               : 'New here? Create an account'}
           </button>
-          <div style={{ marginTop: 18 }}><PracticalLibrary /></div>
+
         </div>
-      </section>
+      </dialog>
     </main>
   );
 }
@@ -591,6 +601,10 @@ function Dashboard({ user, onSignOut, demo }) {
       (filter === 'All' || statusOf(item) === filter) &&
       (deadline === 'All dates' || (deadline === 'Past due date' ? item.dueDate < today : item.dueDate >= today && item.dueDate <= weekEnd)),
   );
+  const pending = instructor
+    ? work.filter(item => item.attempts.some(attempt => !attempt.feedback))
+    : work.filter(item => ['Revision requested', 'To do'].includes(statusOf(item)));
+  const next = [...pending].sort((a,b) => a.dueDate.localeCompare(b.dueDate))[0];
   function goHome() {
     setCreating(false);
     setSelected(null);
@@ -684,6 +698,8 @@ function Dashboard({ user, onSignOut, demo }) {
             </div>
           )}
         </header>
+        {!creating && !active && next && <section className="next-lab"><div><small>{instructor ? 'Awaiting your feedback' : 'Next practical'}</small><h2>{next.title}</h2><p>{next.course} · Due {dateLabel(next.dueDate)}</p></div>
+          <button className="secondary" onClick={() => setSelected(next._id)}>{instructor ? 'Review work' : 'Open practical'}</button></section>}
         {!creating && !active && <PracticalLibrary onUse={instructor ? practical => {
           setTemplate(practical);
           setCreating(true);
