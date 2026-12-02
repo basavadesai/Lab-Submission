@@ -92,6 +92,29 @@ function useAction() {
   }
   return { busy, error, run };
 }
+const practicals = [
+  { title: 'Build a library books API', course: 'Backend Development', description: 'Create Express routes to add a book and list all books. Reject requests with an empty title. Submit a repository link with setup steps, one successful request and one validation error.' },
+  { title: 'Implement a stack in C++', course: 'Data Structures', description: 'Implement push, pop and peek using an array. Show the output after pushing 10 and 20, then popping once. Test what happens when you pop an empty stack. Submit your code and output.' },
+  { title: 'Explore a student marks dataset', course: 'Probability and Statistics', description: 'Use the sample marks 62, 75, 75, 81 and 92. Calculate the mean, median and range. Draw a bar chart and write two sentences about the results. Submit a notebook or report link.' },
+];
+
+function localDate(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function PracticalLibrary({ onUse }) {
+  return <section className="surface" style={{ marginBottom: 18 }}>
+    <h2>Sample practicals</h2>
+    {practicals.map(practical => <details key={practical.title} className="attempt">
+      <summary style={{ cursor: 'pointer' }}><strong>{practical.title}</strong></summary>
+      <p className="muted small">{practical.course}</p>
+      <p>{practical.description}</p>
+      {onUse && <button className="secondary" onClick={() => onUse(practical)}>Use as assignment</button>}
+    </details>)}
+  </section>;
+}
 function Auth({ onSignIn, demo }) {
   const [register, setRegister] = useState(false);
   const [role, setRole] = useState('student');
@@ -228,12 +251,13 @@ function Auth({ onSignIn, demo }) {
               ? 'Already registered? Sign in'
               : 'New here? Create an account'}
           </button>
+          <div style={{ marginTop: 18 }}><PracticalLibrary /></div>
         </div>
       </section>
     </main>
   );
 }
-function AssignmentForm({ onCreate, onCancel }) {
+function AssignmentForm({ onCreate, onCancel, template }) {
   const { busy, error, run } = useAction();
   return (
     <section className="surface narrow">
@@ -250,7 +274,7 @@ function AssignmentForm({ onCreate, onCancel }) {
         <label>
           Title
           <input
-            name="title"
+            name="title" defaultValue={template?.title}
             minLength={3}
             maxLength={100}
             required
@@ -261,7 +285,7 @@ function AssignmentForm({ onCreate, onCancel }) {
           <label>
             Course
             <input
-              name="course"
+              name="course" defaultValue={template?.course}
               minLength={2}
               maxLength={60}
               placeholder="e.g. Backend Development"
@@ -276,7 +300,7 @@ function AssignmentForm({ onCreate, onCancel }) {
         <label>
           Instructions
           <textarea
-            name="description"
+            name="description" defaultValue={template?.description}
             minLength={10}
             maxLength={4000}
             rows={5}
@@ -509,6 +533,8 @@ function Dashboard({ user, onSignOut, demo }) {
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [template, setTemplate] = useState(null);
+  const [deadline, setDeadline] = useState('All dates');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
   const logout = useAction();
@@ -553,12 +579,17 @@ function Dashboard({ user, onSignOut, demo }) {
           'With feedback',
         ],
       ];
+  const now = new Date();
+  const today = localDate(now);
+  now.setDate(now.getDate() + 6);
+  const weekEnd = localDate(now);
   const filtered = work.filter(
     (item) =>
       (item.title + ' ' + item.course)
         .toLowerCase()
         .includes(query.trim().toLowerCase()) &&
-      (filter === 'All' || statusOf(item) === filter),
+      (filter === 'All' || statusOf(item) === filter) &&
+      (deadline === 'All dates' || (deadline === 'Past due date' ? item.dueDate < today : item.dueDate >= today && item.dueDate <= weekEnd)),
   );
   function goHome() {
     setCreating(false);
@@ -646,16 +677,21 @@ function Dashboard({ user, onSignOut, demo }) {
                 Refresh
               </button>
               {instructor && !active && (
-                <button className="primary" onClick={() => setCreating(true)}>
+                <button className="primary" onClick={() => { setTemplate(null); setCreating(true); }}>
                   <Plus size={20} /> New assignment
                 </button>
               )}
             </div>
           )}
         </header>
+        {!creating && !active && <PracticalLibrary onUse={instructor ? practical => {
+          setTemplate(practical);
+          setCreating(true);
+        } : undefined} />}
         {active && <ErrorBox message={loadError} />}
         {creating ? (
           <AssignmentForm
+            template={template}
             onCancel={goHome}
             onCreate={(assignment) => {
               setWork((items) => [{ ...assignment, attempts: [] }, ...items]);
@@ -712,7 +748,10 @@ function Dashboard({ user, onSignOut, demo }) {
                 <section className="surface assignment-list">
                   <div className="list-head">
                     <h2>All assignments</h2>
-                    <div className="filters">
+                    <div className="filters" style={{ flexWrap: 'wrap' }}>
+                      <select aria-label="Filter by due date" value={deadline} onChange={event => setDeadline(event.target.value)}>
+                        {['All dates', 'Due in 7 days', 'Past due date'].map(value => <option key={value}>{value}</option>)}
+                      </select>
                       <label className="search">
                         <Search size={17} />
                         <input
