@@ -145,6 +145,53 @@ function Walkthrough() {
       <button className="walk-action" onClick={() => setStep((step+1)%previewSteps.length)}><Play size={15}/>{action}</button>
     </div></section>;
 }
+const sampleLabs = [
+  { title: 'Library API', course: 'Backend Development', due: 1, icon: Braces, brief: 'Build routes to add and list books. Include a request that tests an empty title.', attempts: [
+    ['Initial API routes', 'Both routes work. Add a validation example for an empty title.', 'Revision requested'],
+  ] },
+  { title: 'Stack operations', course: 'Data Structures', due: -1, icon: Layers3, brief: 'Implement push, pop and peek in C++. Show how your program handles an empty stack.', attempts: [
+    ['Stack implementation', 'Please show the empty-stack case in your output.', 'Revision requested'],
+    ['Boundary tests added', 'The output now covers underflow. Well done.', 'Reviewed'],
+  ] },
+  { title: 'Marks distribution', course: 'Statistics', due: 3, icon: ChartColumn, brief: 'Calculate the mean and median of 62, 75, 75, 81 and 92. Plot the marks and describe the distribution.', attempts: [['Analysis notebook', '', 'Submitted']] },
+  { title: 'Book catalogue schema', course: 'Database Systems', due: 5, icon: BookOpen, brief: 'Design a schema for books, authors and loans. Identify primary keys and show one example query.', attempts: [] },
+  { title: 'Queue simulation', course: 'Data Structures', due: 7, icon: Layers3, brief: 'Simulate a queue at a library desk. Show the order in which three visitors are served.', attempts: [] },
+  { title: 'Request middleware', course: 'Backend Development', due: -2, icon: Braces, brief: 'Write middleware that records the request method and path. Include an example of the resulting log.', attempts: [['Request logging demo', 'The middleware records each request and passes control correctly.', 'Reviewed']] },
+];
+function sampleDate(offset) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return date.toLocaleDateString(undefined, { month:'short', day:'numeric' });
+}
+function Studio() {
+  const [labs, setLabs] = useState(sampleLabs);
+  const [selected, setSelected] = useState(0);
+  const [tab, setTab] = useState('All');
+  const status = lab => lab.attempts.at(-1)?.[2] || 'To do';
+  const needsWork = lab => ['To do', 'Revision requested'].includes(status(lab));
+  const visible = labs.filter(lab => tab === 'All' || (tab === 'Needs work' ? needsWork(lab) : status(lab) === 'Reviewed'));
+  const active = labs[selected];
+  function chooseTab(value) {
+    setTab(value);
+    const first = labs.findIndex(lab => value === 'All' || (value === 'Needs work' ? needsWork(lab) : status(lab) === 'Reviewed'));
+    if (first >= 0) setSelected(first);
+  }
+  function submitSample() {
+    setLabs(labs.map((lab, i) => i === selected ? {...lab, attempts:[...lab.attempts, ['Sample submission', '', 'Submitted']]} : lab));
+    setTab('All');
+  }
+  return <section className="studio" aria-label="Sample workspace">
+    <div className="studio-intro"><div><span className="studio-label">Demo workspace</span><h1>Lab overview</h1><p>Explore the practicals, review feedback and try a sample submission.</p></div>
+      <div className="studio-counts">{[[labs.length,'Practicals'],[labs.filter(needsWork).length,'Need work'],[labs.filter(lab=>status(lab)==='Reviewed').length,'Reviewed']].map(([count,label])=><div key={label}><strong>{count}</strong><span>{label}</span></div>)}</div></div>
+    <div className="studio-layout"><section className="lab-ledger"><header><h2>Practical register</h2><div className="studio-tabs">{['All','Needs work','Reviewed'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>chooseTab(t)}>{t}</button>)}</div></header>
+    {visible.map(lab=>{const i=labs.indexOf(lab), Icon=lab.icon;return <button className="ledger-row" key={lab.title} aria-pressed={selected===i} onClick={()=>setSelected(i)}><span className={'ledger-icon palette-'+i%3}><Icon size={22}/></span><span className="ledger-name"><strong>{lab.title}</strong><small>{lab.course}</small></span><Badge status={status(lab)}/><ChevronRight size={16}/></button>})}
+    {!visible.length && <p className="empty">No practicals in this view.</p>}
+    </section><aside className="lab-inspector"><div className="inspector-banner"><span>Practical details</span><active.icon size={38}/><h2>{active.title}</h2><small>{active.course} · Due {sampleDate(active.due)}</small></div>
+    <div className="inspector-body"><p>{active.brief}</p><h3>Submission history</h3><div aria-live="polite">{active.attempts.length ? active.attempts.map(([name,comment,state],i)=><article key={i}><small>Attempt {i+1} · {state}</small><strong>{name}</strong><p>{comment || 'Waiting for instructor feedback.'}</p></article>) : <p>No attempts yet.</p>}</div>
+    {needsWork(active) && <button className="primary" onClick={submitSample}><Upload size={16}/>Submit sample {active.attempts.length ? 'revision' : 'attempt'}</button>}</div></aside></div>
+  </section>;
+}
+
 function Auth({ onSignIn, demo }) {
   const [register, setRegister] = useState(false);
   const [role, setRole] = useState('student');
@@ -169,13 +216,8 @@ function Auth({ onSignIn, demo }) {
   return (
     <main className="landing">
       <header className="landing-nav"><div className="brand"><Mark/><span>LabSubmission<small>TRACKER</small></span></div>
-        <button className="nav-sign" onClick={() => openAuth(false)}>Sign in</button></header>
-      <section className="landing-hero"><div className="hero-copy"><span className="hero-kicker"><GraduationCap size={18}/> Practical workspace</span>
-        <h1>Your lab work,<br/><em>in progress.</em></h1>
-        <p>Publish practicals, share your code and turn instructor feedback into your next attempt.</p>
-        <button className="primary" onClick={() => openAuth(true)}>Create an account <Plus size={17}/></button>
-      </div><Walkthrough/></section>
-      <div className="landing-courses"><PracticalLibrary/></div>
+        <div className="studio-nav-actions"><button className="nav-sign" onClick={() => openAuth(false)}>Sign in</button><button className="primary" onClick={() => openAuth(true)}>Create account</button></div></header>
+      <div className="studio-page"><Studio/><PracticalLibrary/><details className="studio-tour"><summary>Try the instructor review walkthrough</summary><Walkthrough/></details></div>
       <dialog aria-label={register ? "Create an account" : "Sign in"} ref={dialog} className="auth-dialog"><button className="dialog-close" aria-label="Close sign-in form" onClick={() => dialog.current.close()}><X size={19}/></button>
         <div className="auth-form">
           <h2>{register ? 'Create an account' : 'Sign in'}</h2>
@@ -698,6 +740,7 @@ function Dashboard({ user, onSignOut, demo }) {
             </div>
           )}
         </header>
+        {!creating && !active && !loading && !work.length && <Studio/>}
         {!creating && !active && next && <section className="next-lab"><div><small>{instructor ? 'Awaiting your feedback' : 'Next practical'}</small><h2>{next.title}</h2><p>{next.course} · Due {dateLabel(next.dueDate)}</p></div>
           <button className="secondary" onClick={() => setSelected(next._id)}>{instructor ? 'Review work' : 'Open practical'}</button></section>}
         {!creating && !active && <PracticalLibrary onUse={instructor ? practical => {
